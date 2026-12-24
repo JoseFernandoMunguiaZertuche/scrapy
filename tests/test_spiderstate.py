@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from threading import Lock
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -93,3 +94,21 @@ async def test_spider_state_saving_signal_fires(tmp_path: Path) -> None:
     await ss._spider_closed(spider)
 
     assert saving_calls == [{"key": "value"}]
+
+
+@coroutine_test
+async def test_failed_persist_keeps_existing_state(tmp_path: Path) -> None:
+    jobdir = str(tmp_path)
+    crawler = get_crawler(Spider, {"JOBDIR": jobdir})
+    ss = build_from_crawler(SpiderState, crawler)
+    spider = Spider(name="default")
+
+    spider.state = {"last_page": 250}
+    ss._persist_state(spider)
+
+    spider.state = {"last_page": 500, "lock": Lock()}
+    with pytest.raises(TypeError):
+        ss._persist_state(spider)
+
+    await ss._spider_opened(spider)
+    assert spider.state == {"last_page": 250}

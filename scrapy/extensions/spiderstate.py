@@ -40,9 +40,9 @@ class SpiderState:
             spider.state = {}
 
     def _persist_state(self, spider: Spider) -> None:
-        with Path(self.statefn).open("wb") as f:
-            assert hasattr(spider, "state")
-            pickle.dump(spider.state, f, protocol=4)
+        assert hasattr(spider, "state")
+        data = pickle.dumps(spider.state, protocol=4)
+        Path(self.statefn).write_bytes(data)
 
     async def _spider_opened(self, spider: Spider) -> None:
         self._load_state(spider)
